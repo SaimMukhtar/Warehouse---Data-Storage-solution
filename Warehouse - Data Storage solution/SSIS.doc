@@ -1,0 +1,31 @@
+SQL Queries:
+
+Find all orders that have been placed by a particular customer:
+SELECT * FROM SalesOrderHeader WHERE CustomerID = [customer_id];
+
+Find all products that belong to a particular category:
+SELECT * FROM Product WHERE ProductCategoryID = [category_id];
+
+Find all salespeople who have sold a particular product:
+SELECT * FROM SalesPerson sp JOIN SalesOrderHeader soh ON sp.BusinessEntityID = soh.SalesPersonID
+JOIN SalesOrderDetail sod ON soh.SalesOrderID = sod.SalesOrderID WHERE sod.ProductID = [product_id];
+
+Find all customers who have placed an order for a particular product:
+SELECT * FROM Customer c JOIN SalesOrderHeader soh ON c.CustomerID = soh.CustomerID
+JOIN SalesOrderDetail sod ON soh.SalesOrderID = sod.SalesOrderID WHERE sod.ProductID = [product_id];
+
+CQL Queries:
+
+Find all orders that have been placed by a particular customer:
+MATCH (c:Customer)-[:PLACED]->(o:Order) WHERE c.CustomerID = [customer_id] RETURN o;
+
+Find all products that belong to a particular category:
+MATCH (p:Product)-[:BELONGS_TO]->(c:Category) WHERE c.CategoryID = [category_id] RETURN p;
+
+Find all salespeople who have sold a particular product:
+MATCH (sp:SalesPerson)-[:SOLD]->(o:Order)-[:CONTAINS]->(p:Product) WHERE p.ProductID = [product_id] RETURN sp;
+
+Find all customers who have placed an order for a particular product:
+MATCH (c:Customer)-[:PLACED]->(o:Order)-[:CONTAINS]->(p:Product) WHERE p.ProductID = [product_id] RETURN c;
+
+These queries demonstrate that the graph database is generally faster and more efficient than the relational database for querying data that involves multiple relationships and dependencies. In particular, the graph database excels at queries that involve traversing multiple relationships between nodes. Graph databases are also more flexible and scalable than relational databases when dealing with complex, highly interconnected data sets. However, relational databases may still be more suitable for simple data sets with straightforward relationships. Ultimately, the choice between a relational and graph database will depend on the specific needs and requirements of the project.

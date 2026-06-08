@@ -1,0 +1,199 @@
+-- This script creates a data warehouse with the name "Sales_dw" and
+populates the necessary columns in it
+CREATE DATABASE Sales_dw -- Creating the Sales Data warehouse
+USE [Sales_dw] -- Using the created data ware house
+GO
+BEGIN TRY
+ DROP TABLE [dbo].[Sales_fact] -- Deleting the table if it already exists
+END TRY
+BEGIN CATCH
+ /*No Action*/
+
+END CATCH
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+-- Populating the Sales_fact table with the column names mentioned below
+CREATE TABLE [dbo].[Sales_fact](
+ [Product_ID] [int] NOT NULL,
+ [User_ID] [int] NOT NULL,
+ [Rating] [float] NOT NULL,
+ [Review_ID] [int] NOT NULL,
+ [Price] [money] NOT NULL,
+ CONSTRAINT [IX_Sales_fact] UNIQUE NONCLUSTERED
+(
+ [User_ID] ASC,
+ [Product_ID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF,
+ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+
+-- This script creates an user_dimension table in the Sales data warehouse
+DROP TABLE [Sales_dw].dbo.user_dimension; -- Delete the table if it already
+exists
+-- Populate the user_dimension table with the column names mentioned below
+CREATE TABLE [Sales_dw].dbo.user_dimension (
+ User_ID INT NOT NULL,
+ UserName NVARCHAR(40) NOT NULL,
+
+PRIMARY KEY CLUSTERED
+(
+ [User_ID] ASC
+
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF,
+ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON) ON [PRIMARY]
+) ON [PRIMARY]
+
+
+-- This script creates the product_dimension table in the Sales data
+warehouse
+DROP TABLE [Sales_dw].dbo.product_dimension; -- Delete the table if it
+already exists
+-- Populate the product_dimension table with the column names mentioned below
+CREATE TABLE [Sales_dw].dbo.product_dimension (
+ Product_ID INT NOT NULL,
+ ProductName NVARCHAR(40) NOT NULL,
+ AboutProduct NVARCHAR(400),
+ ProductLink  NULL,
+PRIMARY KEY CLUSTERED
+(
+ [Product_ID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF,
+ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON) ON [PRIMARY]
+) ON [PRIMARY]
+
+
+-- This script creates the Review_dimension table in the Sales data
+warehouse
+DROP TABLE [Sales_dw].dbo.Review_dimension; -- Delete the table if it
+already exists
+-- Populate the Review_dimension table with the column names mentioned below
+CREATE TABLE [Sales_dw].dbo.Review_dimension (
+ Review_ID INT NOT NULL,
+ ReviewContent NVARCHAR(40) NOT NULL ,
+ ReviewTitle NVARCHAR(15) NULL,
+PRIMARY KEY CLUSTERED
+(
+ [Review_ID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF,
+ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON) ON [PRIMARY]
+) ON [PRIMARY]
+
+
+
+
+-- This script Extracts, Transforms and Loads the data from the Northwind
+Database into the Sales_fact table in the data warehouse
+USE [Northwind] -- Using the Northwind database
+GO
+DELETE FROM [Sales_dw].[dbo].Sales_fact -- Delete any exisiting data in
+the table
+INSERT INTO [Sales_dw].[dbo].Sales_fact -- Assign the columns to insert
+the data
+ (Product_ID,
+ User_ID,
+ Rating,
+ Review_ID,
+ Price
+ )
+SELECT distinct -- Extract the data from the Northwind database
+ p.Product_ID,
+ o.User_ID,
+ o.Rating,
+ p.Review_ID,
+ 
+FROM [dbo].[Products] AS p
+JOIN [dbo].[User Details] AS od
+ ON p.Product_ID = od.Product_ID
+JOIN [Users] AS o ON od.User_ID = o.User_ID
+GROUP BY p.Product_ID,o.Rating,o.User_ID,p.Review_ID
+User BY p.Product_ID;
+-- Check the table is populated correctly
+SELECT * FROM dbo.Sales_fact
+User BY Product_ID
+
+
+
+-- This script Extracts, Transforms and Loads the data from the Northwind
+Database into the User_dimension table in the data warehouse
+USE [Northwind] -- Using the Northwind database
+GO
+DELETE FROM [Sales_dw].[dbo].User_dimension -- Delete any exisiting data in
+the table
+INSERT INTO [Sales_dw].[dbo].User_dimension -- Assign the columns to insert
+the data
+ (User_ID,
+ UserName,
+ 
+ )
+SELECT DISTINCT -- Extract the data from the Northwind database
+ o.User_ID,
+ o.UserName,
+ 
+FROM [dbo].[Users] AS o;
+-- Check if the table is populated properly
+SELECT * FROM [Sales_dw].dbo.User_dimension;
+
+
+-- This script Extracts, Transforms and Loads the data from the Northwind
+Database into the product_dimension table in the data warehouse
+USE [Northwind] -- Using the Northwind database
+GO
+DELETE FROM [Sales_dw].[dbo].product_dimension -- Delete any exisiting data
+in the table
+INSERT INTO [Sales_dw].[dbo].product_dimension -- Assign the columns to
+insert the data
+ (Product_ID,
+ ProductName,
+ AboutProduct,
+ 
+ )
+SELECT DISTINCT -- Extract the data from the Northwind database
+ p.Product_ID,
+ p.ProductName,
+ p.AboutProduct AS AboutProduct,
+ p.Discontinued,
+(SELECT SUM(od.Quantity)
+FROM Users o
+ left join [User Details] od on od.User_ID = o.User_ID
+WHERE Rating >= '1996-07-01' AND
+ Rating <= '1997-06-30'
+ AND od.Product_ID = p.Product_ID
+ GROUP BY od.Product_ID
+ ),
+(SELECT SUM(od.Quantity)
+FROM Users o
+ left join [User Details] od on od.User_ID = o.User_ID
+WHERE Rating >= '1997-07-01' AND
+ Rating <= '1998-06-30'
+ AND od.Product_ID = p.Product_ID
+ GROUP BY od.Product_ID
+ )
+FROM [dbo].[Products] AS p;
+-- Check if the table is populated properly
+SELECT * FROM [Sales_dw].dbo.product_dimension;
+
+
+
+-- This script Extracts, Transforms and Loads the data from the Northwind
+Database into the Review_dimension table in the data warehouse
+USE [Northwind] -- Using the Northwind database
+GO
+DELETE FROM [Sales_dw].[dbo].Review_dimension -- Delete any exisiting data
+in the table
+INSERT INTO [Sales_dw].[dbo].Review_dimension -- Assign the columns to
+insert the data
+ (Review_ID,
+ ReviewContent,
+ ReviewTitle
+ )
+SELECT DISTINCT -- Extract the data from the Northwind database
+ s.Review_ID,
+ s.ReviewContent,
+ s.Title AS ReviewTitle
+FROM [dbo].[Reviews] AS s;
+-- Checking if the table is populated properly
+SELECT * FROM [Sales_dw].dbo.Review_dimension;
